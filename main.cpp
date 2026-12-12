@@ -25,7 +25,7 @@ const int TABLE_SIZE = 10; // Small size to force collisions
 const int TLB_TABLE_SIZE = 4; // Small size to force LRU eviction
 
 // Error Codes
-const u64 ERR_PAGE_FAULT = -1;
+const u64 ERR_PAGE_FAULT = UINT64_MAX;
 
 // GLOBAL CLOCK (For LRU)
 u64 Global_System_Clock = 0;
@@ -44,9 +44,9 @@ freeList physical_memory;
 
 void init_free_list(freeList* list) {
     list->top = -1;
-    for (int i = 0; i < TOTAL_FRAMES; ++i) {
+    for (u64 i = 0; i < TOTAL_FRAMES; ++i) {
         list->top++;
-        list->fram[list->top] = i;
+        list->fram[list->top] = static_cast<int>(i);
     }
 }
 
@@ -339,6 +339,26 @@ void System_Boot() {
     cout << "System Booted. Inverted Page Table + TLB Ready.\n";
 }
 
+void System_Shutdown() {
+    if (System_IPT) {
+        for (int i = 0; i < TABLE_SIZE; ++i) {
+            Node* curr = System_IPT->buckets[i];
+            while (curr != NULL) {
+                Node* next = curr->next;
+                delete curr;
+                curr = next;
+            }
+            System_IPT->buckets[i] = NULL;
+        }
+        delete System_IPT;
+        System_IPT = NULL;
+    }
+    if (System_TLB) {
+        delete System_TLB;
+        System_TLB = NULL;
+    }
+}
+
 void run_batch_test() {
     cout << "\n=== RUNNING TLB BATCH TEST ===\n";
 
@@ -386,6 +406,7 @@ void run_batch_test() {
     cout << "TLB Misses: " << TLB_Misses << "\n";
 }
 
+#ifndef PAGING_NO_MAIN
 int main() {
     System_Boot();
 
@@ -430,5 +451,7 @@ int main() {
 
     } while (choice != 0);
 
+    System_Shutdown();
     return 0;
 }
+#endif
